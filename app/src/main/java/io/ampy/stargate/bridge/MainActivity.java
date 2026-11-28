@@ -34,10 +34,13 @@ public final class MainActivity extends Activity {
    }return insets;
   });
   TextView title=new TextView(this);title.setText("AMPYSTARGATE / AI BRIDGE");title.setTextSize(24);title.setTextColor(0xff9ee8d5);layout.addView(title);
-  TextView subtitle=new TextView(this);subtitle.setText("V0.1.0  •  SESSIONE LOCALE\nComandi manuali. Nessun collegamento remoto attivo.\nOgni operazione richiede conferma.");subtitle.setTextColor(0xffc7d7de);subtitle.setPadding(0,12,0,12);layout.addView(subtitle);
+  TextView subtitle=new TextView(this);subtitle.setText("V0.2.0  •  ANDROID REMOTE\nSessione locale o relay HTTPS autorizzato.\nOgni operazione richiede conferma.");subtitle.setTextColor(0xffc7d7de);subtitle.setPadding(0,12,0,12);layout.addView(subtitle);
   command=new EditText(this);command.setText(EXAMPLE);command.setTextColor(Color.WHITE);
   command.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
   command.setMinLines(3);command.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(LIMIT)});layout.addView(command);
+  button(layout,"ATTIVA ACCESSIBILITÀ",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+  button(layout,"AVVIA SESSIONE REMOTA",this::remoteDialog);
+  button(layout,"STOP REMOTO",()->{RemoteControlService.stopRemote();show("Sessione remota revocata.");});
   button(layout,"INCOLLA COMANDO",this::paste);
   button(layout,"VERIFICA ED ESEGUI",this::review);
   button(layout,"STATO DISPOSITIVO",()->preset("status"));
@@ -73,6 +76,22 @@ public final class MainActivity extends Activity {
  private List<ResolveInfo> apps(){
   List<ResolveInfo> out=new ArrayList<>(getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0));
   out.sort((a,b)->a.activityInfo.packageName.compareTo(b.activityInfo.packageName));return out;
+ }
+ private void remoteDialog(){
+  if(!RemoteControlService.ready()){show("Abilita AmpyStargate Remote nelle impostazioni Accessibilità, poi riprova.");return;}
+  if(RemoteControlService.active()){show("Sessione già attiva. Premi STOP per revocarla.");return;}
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.setPadding(24,16,24,16);
+  EditText url=new EditText(this);url.setHint("https://relay.example.org");url.setSingleLine(true);url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);fields.addView(url);
+  EditText token=new EditText(this);token.setHint("Token dispositivo");token.setSingleLine(true);token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);fields.addView(token);
+  EditText pkg=new EditText(this);pkg.setHint("Package app autorizzata");pkg.setSingleLine(true);fields.addView(pkg);
+  new AlertDialog.Builder(this).setTitle("REMOTE / SESSIONE 10 MIN").setMessage("Il relay scelto riceve solo screenshot approvati dell'app selezionata. Ogni azione richiede il tuo OK sul telefono. Non selezionare app bancarie, credenziali o dati sensibili.").setView(fields).setNegativeButton("ANNULLA",null).setPositiveButton("AUTORIZZA",(d,w)->{
+   String target=pkg.getText().toString().trim();Intent launch=getPackageManager().getLaunchIntentForPackage(target);
+   if(launch==null){show("App non avviabile.");return;}
+   String error=RemoteControlService.startRemote(url.getText().toString().trim(),token.getText().toString(),target);
+   token.setText("");
+   if(error!=null){show(error);return;}
+   try{startActivity(launch);show("Sessione avviata. STOP sul pannello remoto.");}catch(RuntimeException e){RemoteControlService.stopRemote();show("Impossibile aprire l'app.");}
+  }).show();
  }
  private void review(){
   if(pending!=null&&pending.isShowing())return;

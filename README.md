@@ -1,19 +1,18 @@
-# AmpyStargate — AI Bridge 0.1.0
+# AmpyStargate — Android Remote 0.2.0
 
-Progetto Android ricostruito da zero. Sostituisce il launcher sperimentale in questo branch; la cronologia precedente resta in Git. Application ID nuovo: io.ampy.stargate.bridge, installabile accanto al vecchio launcher.
+Prototype for a user-authorized Android remote control session. Old launcher preserved in Git history. Standalone application ID: io.ampy.stargate.bridge.
 
-## Prova dal telefono
-1. Compila o scarica l'APK debug dagli artifact della workflow.
-2. Apri AmpyStargate Bridge.
-3. Copia dalla chat un comando JSON oppure condividi testo verso l'app.
-4. Premi Verifica ed esegui, controlla il riepilogo, conferma.
-5. Copia il risultato e riportalo nella chat solo se desiderato.
+## Local command mode
+Paste or share JSON into the app; review and confirm. Supported: status, list_apps, open_settings, open_app (package).
 
-Comandi: `{"action":"status"}`, `{"action":"list_apps"}`, `{"action":"open_settings"}`, `{"action":"open_app","package":"com.android.chrome"}`.
+## Remote mode
+Requires a reachable trusted HTTPS relay, no Android root and no inbound phone port. Run `python3 remote/relay.py` on a server with Python 3 behind an HTTPS reverse proxy (loopback port 8765). Generate two separate random tokens (e.g. `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` twice). Set AMPY_DEVICE_TOKEN and AMPY_OPERATOR_TOKEN through your host's secret manager. Never commit tokens. Do not expose the HTTP listener directly or log Authorization headers or request bodies. Configure proxy body limit >= 2MB, request timeout >= 10 seconds.
 
-Nessuna esecuzione automatica alla ricezione. Non richiede Internet, root, accessibilità, ADB, overlay, registrazione dello schermo o chiavi API. I risultati rimangono locali salvo copia/condivisione manuale. Non può essere comandato direttamente dalla sessione ChatGPT corrente. Un futuro agente API o connettore autenticato richiederà implementazione separata e verifica delle autorizzazioni.
+Enable the AmpyStargate Remote accessibility service manually, start a session, enter your HTTPS relay address, device token and an app's package. The app launches the selected app. The panel remains visible with STOP, and every remote action requires confirmation on Android. Session ends after ten minutes, lock, network failure or revocation; no autostart.
+
+Operator: set AMPY_RELAY_URL and AMPY_OPERATOR_TOKEN, then `python3 remote/client.py` for status or `python3 remote/client.py '{"action":"screen"}'`. Actions: screen (single selected-window JPEG; Android 14+), tap (x,y normalized), swipe (x,y,x2,y2), back, status. Keep the token secret; the returned screenshot is private, not logged or persisted by the relay. The relay holds at most one command and one result in memory; no permanent storage. Sensitive/locked windows and system permission surfaces are excluded on a best-effort basis; never approve commands in banking, login, medical or other private screens. No password collection, shell, file access, screen streaming or unattended gestures. Window capture/coordinates need device testing.
+
+Optional MCP STDIO adapter: install the Python MCP SDK in a virtual environment (`pip install mcp`), run `python3 remote/mcp_adapter.py` with the operator environment. A compatible MCP client can invoke the tools. This is not a published ChatGPT plugin, no hosted relay or ChatGPT connection is provided; custom mobile ChatGPT write tools are not configured. A cloud server can replace a powered-on PC.
 
 ## Build
-JDK 17, Android SDK 35, Gradle 8.9.
-`gradle :app:assembleDebug :app:lintDebug`
-La CI pubblica un APK debug per il collaudo; non è una release firmata di produzione. Non disinstallare il launcher precedente per installare questa app.
+JDK 17, SDK 35, Gradle 8.9. CI runs relay unit tests, Gradle assembleDebug and lintDebug, uploads APK debug. Device runtime and hosted relay setup remain unverified.

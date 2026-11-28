@@ -21,9 +21,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test relay protocol
+        run: python3 -m unittest discover -s remote -p 'test_*.py'
       - run: gradle :app:assembleDebug :app:lintDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: AmpyStargate-Bridge-v0.1.0
+          name: AmpyStargate-Remote-v0.2.0
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
