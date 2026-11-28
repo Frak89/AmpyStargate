@@ -1,4 +1,7 @@
 import unittest
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from starlette.testclient import TestClient
 from cloud import make_app
 class CloudTests(unittest.TestCase):
@@ -20,6 +23,41 @@ class CloudTests(unittest.TestCase):
             s=c.post("/v1/device/start",json={"package":"org.example.demo"},headers={"Authorization":"Bearer "+d}).json()
             self.assertIn("session",s)
             self.assertEqual(c.post("/v1/operator/status",json={},headers=h).json()["package"],"org.example.demo")
+    def test_mcp_command_roundtrip(self):
+        d="d"*48;o="o"*48
+        with TestClient(make_app(d,o,"testserver")) as c:
+            device={"Authorization":"Bearer "+d}
+            operator={"Authorization":"Bearer "+o,"Accept":"application/json, text/event-stream"}
+            session=c.post("/v1/device/start",json={"package":"org.example.demo"},headers=device).json()["session"]
+            def call(name,args,id):
+                return c.post("/mcp",json={"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":name,"arguments":args}},headers=operator)
+            def next_job():
+                until=time.monotonic()+10
+                while time.monotonic()<until:
+                    response=c.post("/v1/device/next",json={"session":session},headers=device)
+                    self.assertEqual(response.status_code,200,response.text)
+                    job=response.json().get("job")
+                    if job:return job
+                    time.sleep(.05)
+                self.fail("MCP command not delivered")
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                for approved,request_id in [(True,10),(False,11)]:
+                    future=pool.submit(call,"android_tap",{"x":.4,"y":.6},request_id)
+                    job=next_job()
+                    self.assertEqual(job["command"],{"action":"tap","x":.4,"y":.6})
+                    self.assertFalse(future.done())
+                    self.assertIsNone(c.post("/v1/device/next",json={"session":session},headers=device).json()["job"])
+                    result={"ok":approved,"message":"Gesto completato" if approved else "Rifiutato"}
+                    response=c.post("/v1/device/result",json={"session":session,"id":job["id"],"result":result},headers=device)
+                    self.assertEqual(response.status_code,200,response.text)
+                    response=future.result(timeout=10)
+                    self.assertEqual(response.status_code,200,response.text)
+                    payload=response.json()["result"]
+                    self.assertFalse(payload.get("isError",False),payload)
+                    self.assertEqual(payload["structuredContent"],result)
+            c.post("/v1/device/stop",json={"session":session},headers=device)
+            response=call("android_status",{},12)
+            self.assertEqual(response.json()["result"]["structuredContent"],{"online":False})
     def test_distinct_tokens(self):
         with self.assertRaises(ValueError):make_app("x"*48,"x"*48,"testserver")
 if __name__=="__main__":unittest.main()
