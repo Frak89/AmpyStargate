@@ -1,9 +1,0 @@
-<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
- android:description="@string/ampy_accessibility_description"
- android:accessibilityEventTypes="typeViewScrolled|typeViewClicked|typeViewFocused|typeWindowStateChanged|typeWindowsChanged"
- android:accessibilityFeedbackType="feedbackVisual"
- android:accessibilityFlags="flagRetrieveInteractiveWindows"
- android:notificationTimeout="0"
- android:canRetrieveWindowContent="true"
- android:isAccessibilityTool="false"
- android:settingsActivity="io.ampy.stargate.AmpyLauncherActivity"/>

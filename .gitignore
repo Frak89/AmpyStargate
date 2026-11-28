@@ -1,10 +1,7 @@
 .gradle/
-.idea/
-local.properties
 **/build/
+local.properties
+.idea/
 *.iml
 *.jks
 *.keystore
-
-__pycache__/
-*.pyc
