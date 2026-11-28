@@ -1,4 +1,4 @@
-# AmpyStargate — Android Remote 0.2.0
+# AmpyStargate — Android Remote 0.2.1
 
 Prototype for a user-authorized Android remote control session. Old launcher preserved in Git history. Standalone application ID: io.ampy.stargate.bridge.
 
@@ -16,3 +16,6 @@ Optional MCP STDIO adapter: install the Python MCP SDK in a virtual environment 
 
 ## Build
 JDK 17, SDK 35, Gradle 8.9. CI runs relay unit tests, Gradle assembleDebug and lintDebug, uploads APK debug. Device runtime and hosted relay setup remain unverified.
+
+## Cloud deployment
+See [deployment guide](remote/DEPLOY.md) and root `render.yaml`. The cloud service exposes authenticated REST and Streamable HTTP MCP at `/mcp`, with public `/health`. No live server is included; deploy in your hosting account. CI tests both the relay and MCP handshake/authentication.

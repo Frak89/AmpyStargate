@@ -50,7 +50,7 @@ public final class RemoteControlService extends AccessibilityService {
   try{
    URI u=new URI(url);
    if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getQuery()!=null||u.getFragment()!=null)throw new IllegalArgumentException();
-   if(token.length()<32||token.length()>256||!token.matches("[A-Za-z0-9._~-]+"))return "Token non valido";
+   if(token.length()<32||token.length()>256||!token.matches("[A-Za-z0-9._~+/=-]+"))return "Token non valido";
    if(!safePackage(pkg))return "App esclusa dal controllo";
    return instance.start(new Session(url.replaceAll("/+$",""),token,pkg));
   }catch(Exception e){return "URL HTTPS non valido";}
@@ -89,7 +89,7 @@ public final class RemoteControlService extends AccessibilityService {
  private JSONObject post(Session s,String path,JSONObject body)throws Exception{
   HttpURLConnection c=(HttpURLConnection)new URL(s.url+"/v1/device/"+path).openConnection();
   try{
-   c.setInstanceFollowRedirects(false);c.setConnectTimeout(4000);c.setReadTimeout(4000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Authorization","Bearer "+s.token);c.setRequestProperty("Content-Type","application/json");
+   c.setInstanceFollowRedirects(false);c.setConnectTimeout(path.equals("start")?20000:4000);c.setReadTimeout(path.equals("start")?60000:4000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Authorization","Bearer "+s.token);c.setRequestProperty("Content-Type","application/json");
    byte[] b=body.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(b.length);
    try(OutputStream o=c.getOutputStream()){o.write(b);}
    if(c.getResponseCode()!=200)throw new IOException("Relay HTTP "+c.getResponseCode());
@@ -175,17 +175,18 @@ public final class RemoteControlService extends AccessibilityService {
   takeScreenshotOfWindow(windowId,getMainExecutor(),new TakeScreenshotCallback(){
    @Override public void onFailure(int code){complete(s,job,false,"Screenshot negato: "+code,null);}
    @Override public void onSuccess(ScreenshotResult shot){
-    HardwareBuffer buffer=shot.getHardwareBuffer();Bitmap raw=null,scaled=null;
+    HardwareBuffer buffer=shot.getHardwareBuffer();Bitmap raw=null,software=null,scaled=null;
     try{
      AccessibilityNodeInfo now=validatedRoot(s);if(now==null||now.getWindowId()!=windowId||pending!=job)return;
      raw=Bitmap.wrapHardwareBuffer(buffer,shot.getColorSpace());if(raw==null)throw new IOException();
-     float factor=Math.min(1f,960f/Math.max(raw.getWidth(),raw.getHeight()));
-     scaled=Bitmap.createScaledBitmap(raw,Math.max(1,Math.round(raw.getWidth()*factor)),Math.max(1,Math.round(raw.getHeight()*factor)),true);
+     software=raw.copy(Bitmap.Config.ARGB_8888,false);if(software==null)throw new IOException();
+     float factor=Math.min(1f,960f/Math.max(software.getWidth(),software.getHeight()));
+     scaled=Bitmap.createScaledBitmap(software,Math.max(1,Math.round(software.getWidth()*factor)),Math.max(1,Math.round(software.getHeight()*factor)),true);
      ByteArrayOutputStream out=new ByteArrayOutputStream();if(!scaled.compress(Bitmap.CompressFormat.JPEG,70,out)||out.size()>1000000)throw new IOException();
      JSONObject data=new JSONObject().put("jpeg",android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP)).put("width",scaled.getWidth()).put("height",scaled.getHeight());
      complete(s,job,true,"Immagine autorizzata",data);
     }catch(Exception e){complete(s,job,false,"Immagine non disponibile",null);}
-    finally{if(scaled!=null&&scaled!=raw)scaled.recycle();if(raw!=null)raw.recycle();buffer.close();if(session==s&&pending==job)complete(s,job,false,"Finestra cambiata",null);}
+    finally{if(scaled!=null&&scaled!=software)scaled.recycle();if(software!=null)software.recycle();if(raw!=null)raw.recycle();buffer.close();if(session==s&&pending==job)complete(s,job,false,"Finestra cambiata",null);}
    }
   });
  }

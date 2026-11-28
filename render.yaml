@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: ampystargate-relay
+    runtime: python
+    plan: free
+    branch: feature/ampyorb-android-bridge
+    buildCommand: pip install -r remote/requirements-cloud.txt
+    startCommand: uvicorn cloud:create_app --factory --app-dir remote --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.12
+      - key: AMPY_DEVICE_TOKEN
+        generateValue: true
+      - key: AMPY_OPERATOR_TOKEN
+        generateValue: true

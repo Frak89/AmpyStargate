@@ -34,7 +34,7 @@ public final class MainActivity extends Activity {
    }return insets;
   });
   TextView title=new TextView(this);title.setText("AMPYSTARGATE / AI BRIDGE");title.setTextSize(24);title.setTextColor(0xff9ee8d5);layout.addView(title);
-  TextView subtitle=new TextView(this);subtitle.setText("V0.2.0  •  ANDROID REMOTE\nSessione locale o relay HTTPS autorizzato.\nOgni operazione richiede conferma.");subtitle.setTextColor(0xffc7d7de);subtitle.setPadding(0,12,0,12);layout.addView(subtitle);
+  TextView subtitle=new TextView(this);subtitle.setText("V0.2.1  •  ANDROID REMOTE\nSessione locale o relay HTTPS autorizzato.\nOgni operazione richiede conferma.");subtitle.setTextColor(0xffc7d7de);subtitle.setPadding(0,12,0,12);layout.addView(subtitle);
   command=new EditText(this);command.setText(EXAMPLE);command.setTextColor(Color.WHITE);
   command.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
   command.setMinLines(3);command.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(LIMIT)});layout.addView(command);
