@@ -34,13 +34,14 @@ public final class MainActivity extends Activity {
    }return insets;
   });
   TextView title=new TextView(this);title.setText("AMPYSTARGATE / AI BRIDGE");title.setTextSize(24);title.setTextColor(0xff9ee8d5);layout.addView(title);
-  TextView subtitle=new TextView(this);subtitle.setText("V0.2.1  •  ANDROID REMOTE\nSessione locale o relay HTTPS autorizzato.\nOgni operazione richiede conferma.");subtitle.setTextColor(0xffc7d7de);subtitle.setPadding(0,12,0,12);layout.addView(subtitle);
+  TextView subtitle=new TextView(this);subtitle.setText("V0.3.0  •  ANDROID REMOTE\nSessione locale o relay HTTPS autorizzato.\nOgni operazione richiede conferma.");subtitle.setTextColor(0xffc7d7de);subtitle.setPadding(0,12,0,12);layout.addView(subtitle);
   command=new EditText(this);command.setText(EXAMPLE);command.setTextColor(Color.WHITE);
   command.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
   command.setMinLines(3);command.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(LIMIT)});layout.addView(command);
   button(layout,"ATTIVA ACCESSIBILITÀ",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+  button(layout,"ONLINE IN BACKGROUND",this::presenceDialog);
   button(layout,"AVVIA SESSIONE REMOTA",this::remoteDialog);
-  button(layout,"STOP REMOTO",()->{RemoteControlService.stopRemote();show("Sessione remota revocata.");});
+  button(layout,"STOP REMOTO",()->{RemoteControlService.stopRemote();stopService(new Intent(this,PresenceService.class));show("Connessione e sessione revocate.");});
   button(layout,"INCOLLA COMANDO",this::paste);
   button(layout,"VERIFICA ED ESEGUI",this::review);
   button(layout,"STATO DISPOSITIVO",()->preset("status"));
@@ -77,17 +78,34 @@ public final class MainActivity extends Activity {
   List<ResolveInfo> out=new ArrayList<>(getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0));
   out.sort((a,b)->a.activityInfo.packageName.compareTo(b.activityInfo.packageName));return out;
  }
+ private void presenceDialog(){
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+   requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},19);show("Consenti notifiche, poi premi ONLINE IN BACKGROUND.");return;
+  }
+  if(PresenceService.current()!=null){show("Servizio di presenza già avviato. STOP per disconnettere.");return;}
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.setPadding(24,16,24,16);
+  EditText url=new EditText(this);url.setHint("https://relay.example.org");url.setSingleLine(true);fields.addView(url);
+  EditText token=new EditText(this);token.setHint("Token dispositivo");token.setSingleLine(true);token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);fields.addView(token);
+  new AlertDialog.Builder(this).setTitle("ONLINE / BACKGROUND").setMessage("Invia solo segnali di presenza. Non concede accesso allo schermo. La notifica STOP revoca anche il controllo remoto.").setView(fields).setNegativeButton("ANNULLA",null).setPositiveButton("CONNETTI",(d,w)->{
+   String u=url.getText().toString().trim(),t=token.getText().toString();token.setText("");
+   if(!PresenceService.valid(u,t)){show("URL HTTPS o token non valido.");return;}
+   try{startForegroundService(new Intent(this,PresenceService.class).putExtra("url",u).putExtra("token",t));show("Connessione richiesta. Controlla la notifica.");}catch(RuntimeException e){show("Servizio non avviato.");}
+  }).show();
+ }
  private void remoteDialog(){
   if(!RemoteControlService.ready()){show("Abilita AmpyStargate Remote nelle impostazioni Accessibilità, poi riprova.");return;}
   if(RemoteControlService.active()){show("Sessione già attiva. Premi STOP per revocarla.");return;}
   LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.setPadding(24,16,24,16);
-  EditText url=new EditText(this);url.setHint("https://relay.example.org");url.setSingleLine(true);url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);fields.addView(url);
-  EditText token=new EditText(this);token.setHint("Token dispositivo");token.setSingleLine(true);token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);fields.addView(token);
+  EditText url=new EditText(this);url.setHint("HTTPS relay (vuoto se ONLINE)");url.setSingleLine(true);url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);fields.addView(url);
+  EditText token=new EditText(this);token.setHint("Token (vuoto se ONLINE)");token.setSingleLine(true);token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);fields.addView(token);
   EditText pkg=new EditText(this);pkg.setHint("Package app autorizzata");pkg.setSingleLine(true);fields.addView(pkg);
   new AlertDialog.Builder(this).setTitle("REMOTE / SESSIONE 10 MIN").setMessage("Il relay scelto riceve solo screenshot approvati dell'app selezionata. Ogni azione richiede il tuo OK sul telefono. Non selezionare app bancarie, credenziali o dati sensibili.").setView(fields).setNegativeButton("ANNULLA",null).setPositiveButton("AUTORIZZA",(d,w)->{
    String target=pkg.getText().toString().trim();Intent launch=getPackageManager().getLaunchIntentForPackage(target);
    if(launch==null){show("App non avviabile.");return;}
-   String error=RemoteControlService.startRemote(url.getText().toString().trim(),token.getText().toString(),target);
+   PresenceService.Config saved=PresenceService.current();
+   String u=url.getText().toString().trim(),t=token.getText().toString();
+   if(u.isEmpty()&&t.isEmpty()&&saved!=null){u=saved.url;t=saved.token;}
+   String error=RemoteControlService.startRemote(u,t,target);
    token.setText("");
    if(error!=null){show(error);return;}
    try{startActivity(launch);show("Sessione avviata. STOP sul pannello remoto.");}catch(RuntimeException e){RemoteControlService.stopRemote();show("Impossibile aprire l'app.");}

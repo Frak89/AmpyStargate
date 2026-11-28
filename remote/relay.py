@@ -7,8 +7,10 @@ class Relay:
         self.lock=threading.Lock()
         self.session=None
         self.job=None
+        self.presence=None
     def clean(self):
         now=time.monotonic()
+        if self.presence and now-self.presence['seen']>75:self.presence=None
         if self.session and (now>self.session["until"] or now-self.session["seen"]>20):
             self.session=None
             self.job=None
@@ -18,6 +20,16 @@ class Relay:
         with self.lock:
             self.clean()
             now=time.monotonic()
+            if role=="device" and path in ("presence","presence_stop"):
+                pid=data.get("presence_id")
+                if not isinstance(pid,str) or not 1<=len(pid)<=80:raise ValueError("invalid presence")
+                if path=="presence":
+                    if self.presence and self.presence["id"]!=pid:raise ValueError("another device online")
+                    self.presence={"id":pid,"seen":now}
+                elif self.presence and self.presence["id"]==pid:self.presence=None
+                return {"ok":True}
+            if role=="operator" and path=="status" and not self.session and self.presence:
+                return {"online":True,"control_authorized":False,"state":"standby"}
             if role=="device" and path=="start":
                 if self.session: raise ValueError("session already active")
                 pkg=data.get("package","")
@@ -43,7 +55,7 @@ class Relay:
                     j["state"]="done";j["result"]=data.get("result");j["until"]=now+90
                     return {"ok":True}
             if role=="operator":
-                if path=="status": return {"online":True,"package":s["package"],"seconds_left":int(s["until"]-now)}
+                if path=="status": return {"online":True,"control_authorized":True,"package":s["package"],"seconds_left":int(s["until"]-now)}
                 if path=="submit":
                     if self.job and self.job["state"]!="done": raise ValueError("another command pending")
                     if self.job: raise ValueError("retrieve previous result first")

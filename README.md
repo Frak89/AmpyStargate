@@ -1,4 +1,4 @@
-# AmpyStargate — Android Remote 0.2.1
+# AmpyStargate — Android Remote 0.3.0
 
 Prototype for a user-authorized Android remote control session. Old launcher preserved in Git history. Standalone application ID: io.ampy.stargate.bridge.
 
@@ -19,3 +19,6 @@ JDK 17, SDK 35, Gradle 8.9. CI runs relay unit tests, Gradle assembleDebug and l
 
 ## Cloud deployment
 See [deployment guide](remote/DEPLOY.md) and root `render.yaml`. The cloud service exposes authenticated REST and Streamable HTTP MCP at `/mcp`, with public `/health`. No live server is included; deploy in your hosting account. CI tests both the relay and MCP handshake/authentication.
+
+## Background standby
+Tap ONLINE IN BACKGROUND, grant notifications, enter relay URL and device token. A user-started foreground service posts presence every 15 seconds, with backoff and an ongoing STOP notification. No screenshots, taps or new control sessions are authorized by standby; credentials live in memory only. Use AVVIA SESSIONE REMOTA and select an app to authorize control separately; blank URL/token reuse the running standby connection. The control session expires after ten minutes, while presence can continue. STOP disconnects both. Android may suspend or terminate the process; no boot restart or silent persistence. Server expires presence after 75 seconds. No guaranteed 24/7 uptime. Existing single-device cloud relay must be updated to 0.3.0.

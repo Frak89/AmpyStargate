@@ -42,7 +42,8 @@ def make_app(device_token, operator_token, host):
             allowed_hosts=[host,host+":443","localhost:*","127.0.0.1:*"],
             allowed_origins=["https://"+host]))
     async def run(command):
-        job=relay.call("operator","submit",{"command":command})["id"]
+        try:job=relay.call("operator","submit",{"command":command})["id"]
+        except ValueError:return {"ok":False,"message":"No active control session or device busy; authorize on Android first."}
         deadline=time.monotonic()+44
         while time.monotonic()<deadline:
             result=relay.call("operator","result",{"id":job})
@@ -51,7 +52,7 @@ def make_app(device_token, operator_token, host):
         return {"ok":False,"message":"No approved result"}
     @mcp.tool()
     def android_status()->dict:
-        """Check the device's active authorized session; never unlocks the phone."""
+        """Check whether the device is online and whether a control session is authorized; never unlocks the phone."""
         try:return relay.call("operator","status",{})
         except ValueError:return {"online":False}
     @mcp.tool()
